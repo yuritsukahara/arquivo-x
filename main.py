@@ -1,11 +1,10 @@
-import os
-import shutil
-import sys
-import textwrap
+from datetime import datetime
+
 from tkinter import Tk, filedialog
 
 from arquivo import ROOT, connect, import_zip
 from limpeza import clean, prepare, report
+from tui import header, note, select
 
 
 MENU = (
@@ -17,46 +16,21 @@ MENU = (
 )
 
 
-def header(title):
-    if sys.stdout.isatty():
-        os.system("cls" if os.name == "nt" else "clear")
-    print(f"ARQUIVO X   /   {title}")
-    print("─" * min(66, shutil.get_terminal_size().columns - 1))
-
-
-def note(message):
-    print(textwrap.fill(message, width=max(20, min(66, shutil.get_terminal_size().columns - 1))))
-
-
-def menu(db):
+def menu(db, initial=None):
     states = dict(db.execute("SELECT estado,count(*) FROM tweets GROUP BY estado"))
     account = db.execute("SELECT nome FROM conta").fetchone()
-    selected = 0
-    interactive = os.name == "nt" and sys.stdin.isatty() and sys.stdout.isatty()
-    while True:
-        header("Menu principal")
-        print("Conta:", "@" + account[0] if account else "aguardando importação do ZIP")
-        print(f"Arquivados: {sum(states.values())}   Na fila: {states.get('pronto', 0) + states.get('verificar', 0)}   Excluídos: {states.get('excluído', 0)}\n")
-        for i, (key, label, _) in enumerate(MENU):
-            print(f"{'>' if i == selected else ' '}  [{key}]  {label}")
-        print()
-        if interactive:
-            import msvcrt
-            note(MENU[selected][2])
-            print("\n↑ ↓  selecionar    Enter  abrir    1–3, ?, 0  acesso direto")
-            key = msvcrt.getwch()
-            if key in ("\xe0", "\x00"):
-                direction = msvcrt.getwch()
-                selected = (selected + {"H": -1, "P": 1}.get(direction, 0)) % len(MENU)
-                continue
-            if key == "\r":
-                return MENU[selected][0]
-            if key == "\x1b":
-                return "0"
-        else:
-            key = input("Digite uma opção e pressione Enter: ").strip()
-        if key in {entry[0] for entry in MENU}:
-            return key
+    if account:
+        queue = states.get("pronto", 0) + states.get("verificar", 0)
+        summary = (f"@{account[0]}  ·  {sum(states.values())} arquivados\n"
+                   f"{queue} na fila   ·   {states.get('excluído', 0)} exclusões confirmadas")
+        if states.get("falta mídia"):
+            summary += f"\n{states['falta mídia']} aguardando mídia"
+        until, = db.execute("SELECT retomar FROM ritmo").fetchone()
+        if until > datetime.now().timestamp():
+            summary += datetime.fromtimestamp(until).strftime("\nFila em pausa até %d/%m às %H:%M:%S")
+    else:
+        summary = "Comece importando o ZIP da sua conta. Para saber onde baixá-lo, abra [?] Como usar."
+    return select("Início", MENU, summary, initial)
 
 
 def guide():
@@ -76,8 +50,9 @@ def main():
     db = connect()
     try:
         prepare(db)
+        choice = None
         while True:
-            choice = menu(db)
+            choice = menu(db, choice)
             try:
                 if choice == "0":
                     return
@@ -104,7 +79,8 @@ def main():
                 elif choice == "3":
                     header("Excluir ou retomar")
                     note("A exclusão é permanente. Confira o perfil antes de confirmar. Durante a execução, Ctrl+C interrompe e preserva o progresso.")
-                    clean(db)
+                    if clean(db) == "voltar":
+                        continue
                 elif choice == "?":
                     guide()
             except KeyboardInterrupt:

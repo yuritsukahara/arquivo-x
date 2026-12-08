@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import TimeoutError as BrowserTimeout, sync_playwright
 
 from arquivo import ROOT
+from tui import header, note, select
 
 
 def prepare(db):
@@ -227,15 +228,22 @@ def describe_period(period):
 
 def choose_period(db):
     previous = db.execute("SELECT inicio,fim FROM ultimo_periodo").fetchone()
-    print("\nData de publicação · calendário local · início e fim incluídos")
-    print("[1] Última semana (7 dias)   [2] Último mês   [3] Último ano")
-    print("[4] Últimos X anos           [5] Período personalizado")
-    print("[6] Todas as datas           [0] Voltar")
+    today = date.today()
+    entries = [(key, label, describe_period(relative_period(key, today))) for key, label in
+               (("1", "Últimos 7 dias"), ("2", "Último mês"), ("3", "Último ano"))]
+    entries.extend([
+        ("4", "Últimos X anos", "Informe quantos anos contar a partir de hoje."),
+        ("5", "Período personalizado", "Informe as datas inicial e final em DD/MM/AAAA."),
+        ("6", "Todas as datas", "Inclui toda a fila, mesmo os posts sem data."),
+    ])
     if previous:
         previous = tuple(date.fromisoformat(v) if v else None for v in previous)
-        print("[R] Retomar o período anterior —", describe_period(previous))
+        entries.insert(0, ("r", "Retomar o período anterior", describe_period(previous)))
+    entries.append(("0", "Voltar", "Retornar à tela inicial."))
+    summary = "Escolha pela data de publicação. Os dois extremos do intervalo estão incluídos."
+    message = summary
     while True:
-        choice = input("Escolha o período: ").strip().lower()
+        choice = select("Exclusão / Período", entries, message)
         try:
             if choice == "0":
                 return None
@@ -245,17 +253,15 @@ def choose_period(db):
                 return None, None
             if choice in ("1", "2", "3", "4"):
                 years = int(input("Quantos anos? ")) if choice == "4" else 1
-                return relative_period(choice, date.today(), years)
+                return relative_period(choice, today, years)
             if choice == "5":
                 start, end = (datetime.strptime(input(f"{label} (DD/MM/AAAA): ").strip(), "%d/%m/%Y").date()
                               for label in ("Início", "Fim"))
                 if start <= end:
                     return start, end
-                print("A data final precisa ser igual ou posterior à inicial.")
-            else:
-                print("Escolha uma das opções acima.")
+                message = "A data final precisa ser igual ou posterior à inicial."
         except ValueError:
-            print("Valor inválido. Escolha novamente o período.")
+            message = "Valor inválido. Use datas em DD/MM/AAAA ou uma quantidade positiva de anos."
 
 
 def selected_posts(db, period):
@@ -274,14 +280,20 @@ def clean(db):
     account, = db.execute("SELECT nome FROM conta").fetchone()
     period = choose_period(db)
     if period is None:
-        return
+        return "voltar"
     posts = selected_posts(db, period)
-    print(f"\n@{account} · {describe_period(period)} · {len(posts)} post(s) na fila selecionada.")
+    header("Exclusão / Revisar seleção")
+    print(f"Conta      @{account}\nPeríodo    {describe_period(period)}\nNa fila    {len(posts)}\n")
     if period != (None, None):
         unknown, = db.execute("SELECT count(*) " + QUEUE + " AND publicado_em IS NULL").fetchone()
         if unknown:
             print(f"{unknown} post(s) sem data ficaram fora do filtro. Reimporte o ZIP para recuperar as datas disponíveis.")
-    if not posts or input(f"Para excluir os posts selecionados, digite @{account}: ").strip() != "@" + account:
+    if not posts:
+        note("Nenhum post da fila neste período.")
+        return
+    note("A exclusão é permanente. Pressione Enter com o campo vazio para voltar.")
+    if input(f"Para continuar, digite @{account}: ").strip() != "@" + account:
+        print("Exclusão cancelada.")
         return
     with db:
         db.execute("INSERT OR REPLACE INTO ultimo_periodo VALUES (1,?,?)",
@@ -292,7 +304,10 @@ def clean(db):
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto("https://x.com/home", wait_until="domcontentloaded")
             input("Confira o login no Chrome da ferramenta e pressione Enter. Ctrl+C interrompe. ")
-            for (tid,) in posts:
+            header("Exclusão / Acompanhamento")
+            note(f"@{account} · {describe_period(period)} · Ctrl+C para interromper")
+            for index, (tid,) in enumerate(posts, 1):
+                print(f"\nPost {index} de {len(posts)}", flush=True)
                 while db.execute("SELECT 1 " + QUEUE + " AND id=?", (tid,)).fetchone():
                     countdown(db)
                     process(db, page, account, tid)
