@@ -1,5 +1,8 @@
 import math
+import os
+import random
 import re
+import sys
 import time
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -23,6 +26,12 @@ def prepare(db):
             chave INTEGER PRIMARY KEY CHECK(chave=1), inicio TEXT, fim TEXT
         );
     """)
+    if "prazo_x" not in {row[1] for row in db.execute("PRAGMA table_info(ritmo)")}:
+        with db:
+            db.execute("ALTER TABLE ritmo ADD COLUMN prazo_x REAL NOT NULL DEFAULT 0")
+            # Uma pausa antiga por limite explícito pode incluir um prazo do servidor.
+            db.execute("""UPDATE ritmo SET prazo_x=retomar WHERE
+                       (SELECT motivo FROM pausas ORDER BY rowid DESC LIMIT 1)='Limite informado pelo X'""")
 
 
 def server_delay(headers, now):
@@ -41,22 +50,50 @@ def server_delay(headers, now):
     return math.ceil(max([0, *seconds]))
 
 
+def retry_delay(failures):
+    ceiling = min(86400, 60 * 3 ** min(failures, 7))
+    return random.randint(max(60, ceiling * 4 // 5), ceiling)
+
+
 def pause(db, reason, headers):
     now = time.time()
     successes, failures = db.execute("SELECT desde,falhas FROM ritmo").fetchone()
-    delay = max(server_delay(headers, now), min(86400, 900 * 2 ** min(failures, 7)))
+    advised = server_delay(headers, now)
+    delay = advised or retry_delay(failures)
     with db:
         db.execute("INSERT INTO pausas VALUES (?,?,?,?)", (now, successes, delay, reason))
-        db.execute("UPDATE ritmo SET desde=0, falhas=falhas+1, retomar=?", (now + delay,))
+        db.execute("UPDATE ritmo SET desde=0, falhas=falhas+1, retomar=?, prazo_x=?",
+                   (now + delay, now + advised if advised else 0))
     print(f"\n{reason}. Exclusões confirmadas desde a última pausa: {successes}.")
 
 
+def retry_key():
+    import msvcrt
+    if msvcrt.kbhit():
+        key = msvcrt.getwch()
+        if key in ("\x00", "\xe0"):
+            msvcrt.getwch()
+        elif key == "\x03":
+            raise KeyboardInterrupt
+        else:
+            return key.lower() == "r"
+    return False
+
+
 def countdown(db):
-    until, = db.execute("SELECT retomar FROM ritmo").fetchone()
+    until, server_until = db.execute("SELECT retomar,prazo_x FROM ritmo").fetchone()
+    interactive = os.name == "nt" and sys.stdin.isatty()
     while (left := math.ceil(until - time.time())) > 0:
         hours, tail = divmod(left, 3600)
         minutes, seconds = divmod(tail, 60)
-        print(f"\rPróxima tentativa em {hours:02}:{minutes:02}:{seconds:02}  ", end="", flush=True)
+        protected = time.time() < server_until
+        hint = " · prazo informado pelo X" if protected else (" · [R] tentar agora" if interactive else "")
+        print(f"\rPróxima tentativa em {hours:02}:{minutes:02}:{seconds:02}{hint}  ", end="", flush=True)
+        if interactive and retry_key() and not protected:
+            with db:
+                db.execute("UPDATE ritmo SET retomar=0, prazo_x=0")
+            print("\nRetentativa solicitada. Verificando o post.")
+            return
         time.sleep(1)
     if until:
         print()
@@ -143,6 +180,9 @@ def process(db, page, account, tid):
         if res.status == 429 or any(e.get("code") == 88 for e in errors):
             pause(db, "Limite informado pelo X", res.headers)
             return
+        if res.status in (408, 500, 502, 503, 504):
+            pause(db, f"Falha temporária HTTP {res.status}", res.headers)
+            return
         if res.status in (401, 403) or errors:
             raise RuntimeError(f"O X recusou a ação (HTTP {res.status}, códigos {[e.get('code') for e in errors]}).")
         if not res.ok or not isinstance((body.get("data") or {}).get("delete_tweet"), dict):
@@ -156,7 +196,7 @@ def process(db, page, account, tid):
         return
     with db:
         db.execute("UPDATE tweets SET estado='excluído' WHERE id=?", (tid,))
-        db.execute("UPDATE ritmo SET desde=desde+1,falhas=0,retomar=0")
+        db.execute("UPDATE ritmo SET desde=desde+1,falhas=0,retomar=0,prazo_x=0")
     total, = db.execute("SELECT count(*) FROM tweets WHERE estado='excluído'").fetchone()
     print(f"Exclusão confirmada: {tid} | Total confirmado: {total}", flush=True)
 

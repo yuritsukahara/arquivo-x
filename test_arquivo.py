@@ -9,7 +9,7 @@ from unittest.mock import patch
 from playwright.sync_api import sync_playwright
 
 from arquivo import connect, import_zip, publication_time
-from limpeza import choose_period, clean, prepare, process, relative_period, selected_posts, server_delay
+from limpeza import choose_period, clean, countdown, pause, prepare, process, relative_period, retry_delay, selected_posts, server_delay
 
 
 def sample_zip(account="exemplo"):
@@ -46,6 +46,29 @@ class ArchiveTests(unittest.TestCase):
     def test_wait_headers(self):
         self.assertEqual(server_delay({"retry-after": "123", "x-rate-limit-reset": "400"}, 100), 300)
         self.assertEqual(server_delay({"retry-after": "Thu, 01 Jan 1970 00:03:20 GMT"}, 100), 100)
+
+    def test_backoff_windows(self):
+        for failures, low, high in [(0,60,60), (1,144,180), (2,432,540), (100,69120,86400)]:
+            with patch("limpeza.random.randint", return_value=high) as draw:
+                self.assertEqual(retry_delay(failures), high)
+                draw.assert_called_once_with(low, high)
+
+    def test_skip_local_wait(self):
+        with redirect_stdout(io.StringIO()), patch("limpeza.time.time", return_value=100):
+            pause(self.db, "Post ainda visível", {})
+            with patch("sys.stdin.isatty", return_value=True), patch("limpeza.os.name", "nt"), patch("limpeza.retry_key", return_value=True), patch("limpeza.time.sleep") as sleep:
+                countdown(self.db)
+                sleep.assert_not_called()
+        self.assertEqual(self.db.execute("SELECT falhas,retomar FROM ritmo").fetchone(), (1,0))
+
+    def test_short_server_wait_survives_manual_key(self):
+        with redirect_stdout(io.StringIO()):
+            with patch("limpeza.time.time", return_value=100):
+                pause(self.db, "Limite informado pelo X", {"retry-after":"2"})
+            self.assertEqual(self.db.execute("SELECT retomar,prazo_x FROM ritmo").fetchone(), (102,102))
+            with patch("sys.stdin.isatty", return_value=True), patch("limpeza.os.name", "nt"), patch("limpeza.retry_key", return_value=True), patch("limpeza.time.time", side_effect=[100,100,102]), patch("limpeza.time.sleep") as sleep:
+                countdown(self.db)
+                sleep.assert_called_once_with(1)
 
     def test_relative_calendar(self):
         today = date(2024, 3, 31)

@@ -65,7 +65,7 @@ def guide():
         ("1. Obtenha o ZIP", "No X, abra Configurações e privacidade > Sua conta > Baixar um arquivo com seus dados. Quando estiver pronto, baixe o ZIP e mantenha-o compactado."),
         ("2. Faça a cópia local", "No menu, escolha [1] e selecione o ZIP. Textos, mídias e contadores disponíveis ficam no banco indicado abaixo. Depois, use [2] para conferir o resultado."),
         ("3. Inicie quando quiser", "Escolha [3] e filtre pela data de publicação. Confira as datas, a quantidade e o @ antes de confirmar. Para continuar o mesmo intervalo depois, escolha [R] na tela de períodos."),
-        ("4. Pare ou retome", "Mantenha o terminal e o Chrome abertos durante a exclusão. Em caso de limite, acompanhe a contagem regressiva. Ctrl+C interrompe a execução. Escolha [3] para retomar do ponto salvo."),
+        ("4. Pare ou retome", "Durante uma espera local, pressione R no terminal para tentar agora. Se o X informar um prazo, o contador mostra quando ele termina. Ctrl+C interrompe a execução. Use [3] para retomar."),
     ):
         print("\n" + title)
         note(body)

@@ -18,7 +18,11 @@ Antes de apagar, a ferramenta tenta atualizar curtidas, respostas, reposts, cita
 
 Uma exclusão só entra no total confirmado quando o X responde à ação para o ID correto e a página do post indica que ele deixou de existir. Uma ausência encontrada depois de uma interrupção é registrada separadamente. Se o mesmo post reaparecer ou a confirmação expirar, o programa guarda a pendência e mostra a contagem regressiva. Após uma pausa, verifica o mesmo ID antes de qualquer novo clique. Erros de conta, permissão ou interface interrompem o processo para revisão.
 
-A espera inicial é de 15 minutos e dobra após falhas consecutivas, até 24 horas. Um prazo maior informado pelo X tem prioridade. O prazo fica salvo mesmo que a ferramenta seja fechada. O relatório mostra quantas exclusões foram confirmadas antes de cada pausa e a faixa observada antes dos limites explícitos. Essa é uma medida da sessão, não uma previsão da cota da conta. [Limites publicados pelo X](https://help.x.com/pt/rules-and-policies/x-limits)
+Sem prazo informado pelo X, a primeira falha gera uma espera de 1 minuto. Nas seguintes, o teto triplica (3, 9, 27, 81 minutos e assim por diante, até 24 horas). A ferramenta sorteia entre 80% e 100% do teto para variar os horários das tentativas. Uma exclusão confirmada reinicia a sequência. [Backoff exponencial com jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
+
+Pressione **R** durante a contagem regressiva no terminal para antecipar uma tentativa local. A ferramenta verifica novamente o post e mantém a contagem de falhas. Quando o X informa um prazo positivo em `Retry-After` ou `x-rate-limit-reset`, ela aguarda esse prazo, inclusive se for menor que a espera local prevista. A espera fica salva ao fechar e reabrir a ferramenta. [Cabeçalho Retry-After](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After)
+
+O relatório mostra quantas exclusões foram confirmadas antes de cada pausa e a faixa observada antes dos limites explícitos. [Limites publicados pelo X](https://help.x.com/pt/rules-and-policies/x-limits)
 
 ## Validação local
 
