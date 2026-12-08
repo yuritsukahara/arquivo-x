@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/Abrir.cmd
+!/arquivo.py
+!/limpeza.py
+!/main.py
+!/README.md
+!/LICENSE
+!/requirements.txt
+!/test_arquivo.py
