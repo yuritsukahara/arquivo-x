@@ -12,6 +12,10 @@ Ferramenta local para Windows. Importa texto, fotos, vídeos e contadores do arq
 
 O programa reconhece reposts simples pela marca do arquivo ou pelo prefixo convencional `RT @conta:`. Uma publicação escrita à mão com esse prefixo também fica de fora. Respostas, citações e posts fixados seguem o mesmo processo dos demais. A fila cobre os posts presentes no ZIP. Mensagens diretas e listas de seguidores ficam fora da importação. O banco e o perfil de login ficam no disco e devem ser tratados como dados privados.
 
+## Visualizador local
+
+A opção **4 — Ver publicações no navegador** abre um visualizador HTML de leitura do SQLite. Pesquise pelo texto, filtre pelo estado do post e navegue pelas mídias e pelos contadores. Ele funciona antes da primeira importação e acompanha as mudanças ao atualizar a página. O endereço só funciona neste computador enquanto o programa estiver aberto.
+
 ## Contagem e retomada
 
 Antes de apagar, a ferramenta tenta atualizar curtidas, respostas, reposts, citações e visualizações com os números exatos disponíveis no post. A mídia é a cópia do ZIP. Anexos esperados em quantidade insuficiente deixam o tweet com o estado **falta mídia**.

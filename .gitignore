@@ -5,6 +5,9 @@
 !/limpeza.py
 !/main.py
 !/tui.py
+!/visualizador.py
+!/visualizador.html
+!/test_visualizador.py
 !/README.md
 !/LICENSE
 !/requirements.txt

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publicações · Arquivo X</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#faf9f6;--ink:#1c2e2b;--line:#d8ded8;--green:#19614f;--muted:#52665f}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",sans-serif}
+header{background:#193b32;color:white;padding:16px max(5vw,calc((100vw - 940px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+header b{letter-spacing:.06em}header span{color:#d0e3d7;font-size:.9rem}
+main{max-width:980px;margin:42px auto;padding:0 20px 60px}
+h1{font:normal clamp(2.4rem,6vw,3.8rem)/1.08 Georgia,serif;margin:0 0 22px}
+form,.page{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+form{padding-bottom:22px;border-bottom:1px solid var(--line)}
+label{font-size:.88rem;font-weight:600;display:grid;gap:5px}
+label:first-child{flex:1;min-width:min(100%,220px)}
+input,select,button{font:inherit;padding:9px 12px;border:1px solid #8a9c93;border-radius:5px;background:white;color:inherit;max-width:100%}
+button{background:var(--green);color:white;cursor:pointer;border-color:var(--green);font-weight:600}
+a{color:var(--green)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c57516;outline-offset:3px}
+.summary,.meta,footer,.page{font-size:.88rem;color:var(--muted)}
+.summary{margin:18px 0}
+article,.empty{background:white;border:1px solid var(--line);border-radius:8px;padding:clamp(16px,3vw,28px);margin:12px 0}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.status{font-weight:600;color:var(--green)}.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.08rem}
+footer{display:flex;flex-wrap:wrap;gap:6px 20px;border-top:1px solid var(--line);padding-top:12px}
+.media{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.media img,.media video{display:block;max-width:100%;max-height:360px;border-radius:5px;background:var(--paper)}
+.page{align-items:center;justify-content:center;margin-top:20px}.empty h2{font:normal 1.8rem Georgia,serif;margin:0}
+</style>
+<header><b>Arquivo X</b><span>$account</span></header>
+<main>
+<h1>Publicações</h1>
+<form method="get">
+<label>Buscar no texto<input name="q" type="search" maxlength="240" value="$query" placeholder="Palavra ou trecho do post"></label>
+<label><span id="estado-label">Estado</span><select name="estado" aria-labelledby="estado-label">$options</select></label>
+<button type="submit">Buscar</button>$clear
+</form>
+<p class="summary">$summary</p>
+$posts
+$pages
+</main></html>

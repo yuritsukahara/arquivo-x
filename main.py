@@ -5,12 +5,14 @@ from tkinter import Tk, filedialog
 from arquivo import ROOT, connect, import_zip
 from limpeza import clean, prepare, report
 from tui import header, note, select
+from visualizador import Viewer
 
 
 MENU = (
     ("1", "Importar arquivo ZIP", "Escolha o ZIP completo do X para salvar textos, mídias e contadores no computador."),
     ("2", "Ver contadores e pausas", "Consulte a fila e veja quantas exclusões foram confirmadas antes de cada pausa."),
     ("3", "Excluir por data ou retomar", "Escolha um período, confira a quantidade e confirme a conta para excluir."),
+    ("4", "Ver publicações no navegador", "Consulte textos, mídias e contadores no banco local."),
     ("?", "Como usar", "Veja como obter o ZIP, fazer a cópia e retomar uma exclusão."),
     ("0", "Sair", "Feche a ferramenta. O banco fica salvo nesta pasta."),
 )
@@ -48,6 +50,7 @@ def guide():
 
 def main():
     db = connect()
+    viewer = None
     try:
         prepare(db)
         choice = None
@@ -83,6 +86,11 @@ def main():
                         continue
                 elif choice == "?":
                     guide()
+                elif choice == "4":
+                    header("Visualizador local")
+                    if viewer is None:
+                        viewer = Viewer(ROOT / "tweets.sqlite3")
+                    viewer.open()
             except KeyboardInterrupt:
                 print("\nOperação interrompida. Progresso salvo.")
             except Exception as exc:
@@ -91,6 +99,9 @@ def main():
     except (KeyboardInterrupt, EOFError):
         print("\nArquivo X encerrado.")
     finally:
+        if viewer:
+            viewer.shutdown()
+            viewer.server_close()
         db.close()
 
 
