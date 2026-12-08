@@ -21,8 +21,8 @@ def header(title):
         print("\033[H\033[J", end="")
     elif sys.stdout.isatty():
         os.system("cls" if os.name == "nt" else "clear")
-    print(style("ARQUIVO X", "1;36"), " / ", title)
-    print(style("─" * width(), "36"))
+    print(style(" ARQUIVO X ", "1;30;107"), " / ", title)
+    print("━" * 4 + "─" * (width() - 4))
 
 
 def note(message):
@@ -41,9 +41,9 @@ def select(title, entries, summary="", initial=None):
         print()
         for i, (key, label, _) in enumerate(entries):
             active = i == index and interactive
-            row = ("› " if active else "  ") + f"[{key.upper()}] {label}"
+            row = ("▌ " if active else "  ") + f"[{key.upper()}] {label}"
             for line in textwrap.wrap(row, width=width(), subsequent_indent="      "):
-                print(style(line, "1;7") if active else line)
+                print(style(line.ljust(width()), "1;30;107") if active else line)
         print()
         if error:
             note(error)
