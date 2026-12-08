@@ -3,11 +3,13 @@ import json
 import unittest
 import zipfile
 from contextlib import redirect_stdout
+from datetime import date, datetime
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 
-from arquivo import connect, import_zip
-from limpeza import prepare, process, server_delay
+from arquivo import connect, import_zip, publication_time
+from limpeza import choose_period, clean, prepare, process, relative_period, selected_posts, server_delay
 
 
 def sample_zip(account="exemplo"):
@@ -15,7 +17,7 @@ def sample_zip(account="exemplo"):
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("data/account.js", json.dumps([{"account": {"username": account}}]))
         items = [
-            {"id": "11", "full_text": "Texto de teste", "favorite_count": "0",
+            {"id": "11", "full_text": "Texto de teste", "favorite_count": "0", "created_at": "Tue Dec 08 12:00:00 +0000 2026",
              "extended_entities": {"media": [{"type": "photo"}]}},
             {"id": "12", "full_text": "RT @exemplo: repost"},
             {"id": "13", "full_text": "Vídeo", "extended_entities": {"media": [{"type": "video"}]}},
@@ -44,6 +46,36 @@ class ArchiveTests(unittest.TestCase):
     def test_wait_headers(self):
         self.assertEqual(server_delay({"retry-after": "123", "x-rate-limit-reset": "400"}, 100), 300)
         self.assertEqual(server_delay({"retry-after": "Thu, 01 Jan 1970 00:03:20 GMT"}, 100), 100)
+
+    def test_relative_calendar(self):
+        today = date(2024, 3, 31)
+        self.assertEqual(relative_period("1", today), (date(2024, 3, 25), today))
+        self.assertEqual(relative_period("2", today)[0], date(2024, 2, 29))
+        self.assertEqual(relative_period("3", date(2024, 2, 29))[0], date(2023, 2, 28))
+        self.assertEqual(relative_period("4", today, 5)[0], date(2019, 3, 31))
+        with self.assertRaises(ValueError):
+            relative_period("4", today, 0)
+
+    def test_period_queue(self):
+        stamp, = self.db.execute("SELECT publicado_em FROM tweets WHERE id='11'").fetchone()
+        self.assertEqual(stamp, publication_time("2026-12-08T12:00:00Z"))
+        day = datetime.fromtimestamp(stamp).date()
+        self.db.execute("INSERT INTO tweets(id,texto) VALUES ('20','sem data')")
+        self.db.execute("INSERT INTO tweets(id,texto,estado,publicado_em) VALUES ('21','anterior','verificar',?)", (stamp-86400,))
+        self.db.execute("INSERT INTO tweets(id,texto,publicado_em) VALUES ('22','posterior',?)", (stamp+86400,))
+        self.assertEqual(selected_posts(self.db, (day, day)), [('11',)])
+        self.assertEqual(len(selected_posts(self.db, (None, None))), 4)
+        self.db.execute("UPDATE tweets SET publicado_em=NULL,estado='excluído' WHERE id='11'")
+        import_zip(self.db, sample_zip())
+        self.assertEqual(self.db.execute("SELECT estado,publicado_em FROM tweets WHERE id='11'").fetchone(), ('excluído', stamp))
+
+    def test_resume_absolute_period_and_cancel(self):
+        self.db.execute("INSERT INTO ultimo_periodo VALUES (1,'2024-03-01','2024-03-31')")
+        with patch('builtins.input', return_value='R'), redirect_stdout(io.StringIO()):
+            self.assertEqual(choose_period(self.db), (date(2024,3,1), date(2024,3,31)))
+        with patch('builtins.input', side_effect=['5','20/03/2024','19/03/2024','0']), patch('limpeza.sync_playwright') as browser, redirect_stdout(io.StringIO()):
+            clean(self.db)
+            browser.assert_not_called()
 
     def exercise_browser(self, scenario):
         deleted = False

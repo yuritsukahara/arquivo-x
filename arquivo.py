@@ -3,6 +3,8 @@ import re
 import sqlite3
 import zipfile
 from collections import defaultdict
+from datetime import datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 
@@ -26,6 +28,8 @@ def connect(path=ROOT / "tweets.sqlite3"):
             arquivo BLOB NOT NULL, PRIMARY KEY (tweet_id, nome)
         );
     """)
+    if "publicado_em" not in {r[1] for r in db.execute("PRAGMA table_info(tweets)")}:
+        db.execute("ALTER TABLE tweets ADD COLUMN publicado_em INTEGER")
     return db
 
 
@@ -37,6 +41,19 @@ def records(z, name):
 
 def number(value):
     return int(value) if re.fullmatch(r"[0-9]+", str(value)) else None
+
+
+def publication_time(value):
+    if not isinstance(value, str):
+        return None
+    for parse in (datetime.fromisoformat, parsedate_to_datetime):
+        try:
+            stamp = parse(value)
+            if stamp.tzinfo is not None:
+                return int(stamp.timestamp())
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+    return None
 
 
 def import_zip(db, path):
@@ -82,10 +99,12 @@ def import_zip(db, path):
                 counts = [number(tw.get(field)) for field in FIELDS.values()]
                 with db:
                     db.execute("""
-                        INSERT INTO tweets VALUES (?,?,?,?,?,?,?,?)
-                        ON CONFLICT(id) DO UPDATE SET estado=CASE WHEN tweets.estado IN
+                        INSERT INTO tweets (id,texto,curtidas,reposts,respostas,citacoes,visualizacoes,estado,publicado_em)
+                        VALUES (?,?,?,?,?,?,?,?,?)
+                        ON CONFLICT(id) DO UPDATE SET publicado_em=coalesce(excluded.publicado_em,tweets.publicado_em),
+                        estado=CASE WHEN tweets.estado IN
                         ('pronto','falta mídia') THEN excluded.estado ELSE tweets.estado END
-                    """, (tid, body, *counts, "falta mídia" if missing else "pronto"))
+                    """, (tid, body, *counts, "falta mídia" if missing else "pronto", publication_time(tw.get("created_at"))))
                     for item in attachments:
                         name = Path(item.filename).name
                         if db.execute("SELECT 1 FROM midias WHERE tweet_id=? AND nome=?", (tid, name)).fetchone():

@@ -7,7 +7,8 @@ Ferramenta local para Windows. Importa texto, fotos, vídeos e contadores do arq
 1. Instale Python 3.12 ou superior e Google Chrome. Baixe o [arquivo oficial da sua conta](https://help.x.com/pt/managing-your-account/how-to-download-your-x-archive).
 2. Abra **Abrir.cmd**, escolha **1** e selecione o ZIP completo. O banco fica em **tweets.sqlite3**, ao lado do programa. A importação pode ser repetida.
 3. Escolha **2** para consultar totais e pausas. A tabela `tweets` guarda os textos e contadores. A tabela `midias` guarda os arquivos binários por tweet. Um contador ausente fica vazio.
-4. Para apagar permanentemente os posts importados, escolha **3**, digite o perfil indicado e entre nessa conta na janela de Chrome da ferramenta. Esse perfil de navegador é local e separado. Use **Ctrl+C** para interromper.
+4. Para excluir, escolha **3** e selecione a última semana (sete dias incluindo hoje), o último mês, o último ano, os últimos X anos, um período personalizado ou todas as datas. O mês e os anos contam a partir do dia correspondente no calendário. O filtro usa a data de publicação no fuso local e inclui os dois dias indicados.
+5. Confira o intervalo e o total antes de digitar o perfil indicado. Entre nessa conta no Chrome da ferramenta. Use **Ctrl+C** para interromper e **3 → R** para retomar o mesmo intervalo, mesmo em outro dia. Se já importou seu ZIP em uma versão anterior, importe-o novamente para preencher as datas. Posts sem data ficam fora das exclusões por período.
 
 O programa reconhece reposts simples pela marca do arquivo ou pelo prefixo convencional `RT @conta:`. Uma publicação escrita à mão com esse prefixo também fica de fora. Respostas, citações e posts fixados seguem o mesmo processo dos demais. A fila cobre os posts presentes no ZIP. Mensagens diretas e listas de seguidores ficam fora da importação. O banco e o perfil de login ficam no disco e devem ser tratados como dados privados.
 

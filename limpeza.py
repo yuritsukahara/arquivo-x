@@ -1,7 +1,8 @@
 import math
 import re
 import time
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
@@ -18,6 +19,9 @@ def prepare(db):
         );
         INSERT OR IGNORE INTO ritmo(chave) VALUES (1);
         CREATE TABLE IF NOT EXISTS pausas (momento REAL, confirmadas INTEGER, segundos INTEGER, motivo TEXT);
+        CREATE TABLE IF NOT EXISTS ultimo_periodo (
+            chave INTEGER PRIMARY KEY CHECK(chave=1), inicio TEXT, fim TEXT
+        );
     """)
 
 
@@ -157,21 +161,100 @@ def process(db, page, account, tid):
     print(f"Exclusão confirmada: {tid} | Total confirmado: {total}", flush=True)
 
 
+QUEUE = "FROM tweets WHERE estado IN ('pronto','verificar')"
+
+
+def relative_period(option, today, years=1):
+    if option == "1":
+        return today - timedelta(days=6), today
+    if option == "2":
+        previous = today.replace(day=1) - timedelta(days=1)
+        year, month = previous.year, previous.month
+    else:
+        if not 1 <= years < today.year:
+            raise ValueError("Informe um número de anos positivo e válido.")
+        year, month = today.year - years, today.month
+    day = min(today.day, monthrange(year, month)[1])
+    return date(year, month, day), today
+
+
+def describe_period(period):
+    if period == (None, None):
+        return "Todas as datas"
+    start, end = period
+    return f"{start:%d/%m/%Y} até {end:%d/%m/%Y}"
+
+
+def choose_period(db):
+    previous = db.execute("SELECT inicio,fim FROM ultimo_periodo").fetchone()
+    print("\nData de publicação · calendário local · início e fim incluídos")
+    print("[1] Última semana (7 dias)   [2] Último mês   [3] Último ano")
+    print("[4] Últimos X anos           [5] Período personalizado")
+    print("[6] Todas as datas           [0] Voltar")
+    if previous:
+        previous = tuple(date.fromisoformat(v) if v else None for v in previous)
+        print("[R] Retomar o período anterior —", describe_period(previous))
+    while True:
+        choice = input("Escolha o período: ").strip().lower()
+        try:
+            if choice == "0":
+                return None
+            if choice == "r" and previous:
+                return previous
+            if choice == "6":
+                return None, None
+            if choice in ("1", "2", "3", "4"):
+                years = int(input("Quantos anos? ")) if choice == "4" else 1
+                return relative_period(choice, date.today(), years)
+            if choice == "5":
+                start, end = (datetime.strptime(input(f"{label} (DD/MM/AAAA): ").strip(), "%d/%m/%Y").date()
+                              for label in ("Início", "Fim"))
+                if start <= end:
+                    return start, end
+                print("A data final precisa ser igual ou posterior à inicial.")
+            else:
+                print("Escolha uma das opções acima.")
+        except ValueError:
+            print("Valor inválido. Escolha novamente o período.")
+
+
+def selected_posts(db, period):
+    query = "SELECT id " + QUEUE
+    params = ()
+    if period != (None, None):
+        query += " AND date(publicado_em,'unixepoch','localtime') BETWEEN ? AND ?"
+        params = tuple(day.isoformat() for day in period)
+    return db.execute(query + " ORDER BY (estado='verificar') DESC,length(id) DESC,id DESC", params).fetchall()
+
+
 def clean(db):
-    if not db.execute("SELECT 1 FROM tweets WHERE estado IN ('pronto','verificar') LIMIT 1").fetchone():
+    if not db.execute("SELECT 1 " + QUEUE + " LIMIT 1").fetchone():
         print("Nenhum tweet arquivado aguardando exclusão.")
         return
     account, = db.execute("SELECT nome FROM conta").fetchone()
-    if input(f"Para excluir os posts arquivados, digite @{account}: ").strip() != "@" + account:
+    period = choose_period(db)
+    if period is None:
         return
+    posts = selected_posts(db, period)
+    print(f"\n@{account} · {describe_period(period)} · {len(posts)} post(s) na fila selecionada.")
+    if period != (None, None):
+        unknown, = db.execute("SELECT count(*) " + QUEUE + " AND publicado_em IS NULL").fetchone()
+        if unknown:
+            print(f"{unknown} post(s) sem data ficaram fora do filtro. Reimporte o ZIP para recuperar as datas disponíveis.")
+    if not posts or input(f"Para excluir os posts selecionados, digite @{account}: ").strip() != "@" + account:
+        return
+    with db:
+        db.execute("INSERT OR REPLACE INTO ultimo_periodo VALUES (1,?,?)",
+                   tuple(day.isoformat() if day else None for day in period))
     with sync_playwright() as pw:
         ctx = pw.chromium.launch_persistent_context(str(ROOT / "perfil-chrome"), channel="chrome", headless=False, locale="pt-BR")
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto("https://x.com/home", wait_until="domcontentloaded")
             input("Confira o login no Chrome da ferramenta e pressione Enter. Ctrl+C interrompe. ")
-            while row := db.execute("SELECT id FROM tweets WHERE estado IN ('pronto','verificar') ORDER BY (estado='verificar') DESC,length(id) DESC,id DESC LIMIT 1").fetchone():
-                countdown(db)
-                process(db, page, account, row[0])
+            for (tid,) in posts:
+                while db.execute("SELECT 1 " + QUEUE + " AND id=?", (tid,)).fetchone():
+                    countdown(db)
+                    process(db, page, account, tid)
         finally:
             ctx.close()

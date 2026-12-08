@@ -11,7 +11,7 @@ from limpeza import clean, prepare, report
 MENU = (
     ("1", "Importar arquivo ZIP", "Escolha o ZIP completo do X para salvar textos, mídias e contadores no computador."),
     ("2", "Ver contadores e pausas", "Consulte a fila e veja quantas exclusões foram confirmadas antes de cada pausa."),
-    ("3", "Excluir ou retomar", "Revise a conta e confirme a exclusão permanente dos posts arquivados."),
+    ("3", "Excluir por data ou retomar", "Escolha um período, confira a quantidade e confirme a conta para excluir."),
     ("?", "Como usar", "Veja como obter o ZIP, fazer a cópia e retomar uma exclusão."),
     ("0", "Sair", "Feche a ferramenta. O banco fica salvo nesta pasta."),
 )
@@ -64,7 +64,7 @@ def guide():
     for title, body in (
         ("1. Obtenha o ZIP", "No X, abra Configurações e privacidade > Sua conta > Baixar um arquivo com seus dados. Quando estiver pronto, baixe o ZIP e mantenha-o compactado."),
         ("2. Faça a cópia local", "No menu, escolha [1] e selecione o ZIP. Textos, mídias e contadores disponíveis ficam no banco indicado abaixo. Depois, use [2] para conferir o resultado."),
-        ("3. Inicie quando quiser", "Escolha [3], confira o @ solicitado, entre nessa conta na janela do Chrome que abrir e volte ao terminal. Os reposts simples identificados ficam fora da fila."),
+        ("3. Inicie quando quiser", "Escolha [3] e filtre pela data de publicação. Confira as datas, a quantidade e o @ antes de confirmar. Para continuar o mesmo intervalo depois, escolha [R] na tela de períodos."),
         ("4. Pare ou retome", "Mantenha o terminal e o Chrome abertos durante a exclusão. Em caso de limite, acompanhe a contagem regressiva. Ctrl+C interrompe a execução. Escolha [3] para retomar do ponto salvo."),
     ):
         print("\n" + title)
