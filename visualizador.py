@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         super().end_headers()
 
     def do_GET(self):
@@ -96,6 +96,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         route = target.path[len(base):]
         try:
+            if route == "InterVariable.woff2":
+                data = (ROOT / "InterVariable.woff2").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "font/woff2")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             with closing(sqlite3.connect(self.server.database, uri=True)) as db:
                 db.row_factory = sqlite3.Row
                 if route == "":

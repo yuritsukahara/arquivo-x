@@ -28,6 +28,8 @@ class ViewerTests(unittest.TestCase):
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 800})
                 page.goto(self.viewer.url)
+                page.evaluate("document.fonts.ready")
+                self.assertTrue(page.evaluate("Array.from(document.fonts).some(f => f.family === 'Inter' && f.status === 'loaded')"))
                 self.assertTrue(page.get_by_text("Arquivo vazio").is_visible())
                 content = "ÁRVORE <script>alert(1)</script>"
                 with self.db:
